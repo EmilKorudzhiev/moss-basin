@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="bg">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Мъховият басейн — симулатор на екосистема</title>
+    <link rel="stylesheet" href="style.css">
+    <script defer src="sim.js"></script>
+    <script defer src="render.js"></script>
+    <script defer src="app.js"></script>
+</head>
+<body>
+<header class="masthead">
+    <div class="brand">
+        <canvas id="brand-sprite" width="36" height="32" aria-hidden="true"></canvas>
+        <div><h1>Мъховият басейн</h1>
+            <p>Симулатор на екосистема</p></div>
+    </div>
+    <div class="head-actions">
+        <button id="restart" class="button subtle" type="button">↺ &nbsp; Ново начало</button>
+    </div>
+</header>
+<main>
+    <div class="dashboard">
+        <section class="world-panel" aria-label="Карта на басейна">
+            <div class="world-head">
+                <div class="clock"><strong id="clock">Ден 1 · 07:00</strong><span id="phase" class="phase">Изгрев</span><span
+                        id="season" class="season">Пролет · 1/4</span></div>
+                <div class="weather-control">
+                    <label for="weather" class="sr-only">Настройка на времето</label>
+                    <select id="weather">
+                        <option value="auto">Автоматично време</option>
+                        <option value="clear">Ясно</option>
+                        <option value="mist">Мъгла</option>
+                        <option value="rain">Дъжд</option>
+                        <option value="storm">Порой</option>
+                    </select>
+                    <span id="weather-now" class="weather-now">Мъгла</span>
+                    <label class="migration-switch">
+                        <input id="migration" type="checkbox" role="switch" checked aria-labelledby="migration-label">
+                        <span id="migration-label">Миграция</span>
+                        <span id="migration-state" aria-hidden="true">Вкл.</span>
+                    </label>
+                </div>
+            </div>
+            <div class="sky-line" aria-hidden="true">
+                <div id="sun-track"></div>
+            </div>
+            <div class="viewport">
+                <canvas id="world" tabindex="0"
+                        aria-label="Интерактивна карта. Стрелките местят курсора, Enter избира или поставя."></canvas>
+                <div id="toast" class="toast" role="status" hidden></div>
+            </div>
+            <div class="world-foot">
+                <div class="map-tools" aria-label="Изглед на картата">
+                    <button type="button" class="button" id="zoom-out" aria-label="Отдалечи картата">−</button>
+                    <button type="button" class="button" id="map-reset" aria-label="Покажи цялата карта">112×63</button>
+                    <button type="button" class="button" id="zoom-in" aria-label="Приближи картата">＋</button>
+                </div>
+                <div class="playback" aria-label="Скорост на симулацията">
+                    <button type="button" class="button" id="pause" aria-label="Пауза" title="Пауза (интервал)">Ⅱ
+                    </button>
+                    <button type="button" class="button" id="step" aria-label="Една стъпка" title="Една стъпка">↦
+                    </button>
+                    <div class="speed-buttons">
+                        <button type="button" data-speed="1" aria-pressed="true">1×</button>
+                        <button type="button" data-speed="3" aria-pressed="false">3×</button>
+                        <button type="button" data-speed="8" aria-pressed="false">8×</button>
+                        <button type="button" data-speed="24" aria-pressed="false">24×</button>
+                    </div>
+                </div>
+            </div>
+            <section class="placement" aria-labelledby="placement-title">
+                <div class="placement-head"><h2 id="placement-title">Инструменти</h2>
+                    <button id="shelter-tool" class="button subtle" type="button" aria-pressed="false">＋ Укритие
+                    </button>
+                </div>
+                <div id="palette" class="palette"></div>
+                <div id="tool-hint" class="tool-hint">Избери организъм на картата, за да го наблюдаваш.</div>
+            </section>
+        </section>
+        <aside class="sidebar" aria-label="Екосистема">
+            <section class="side-section population-block">
+                <div class="side-head"><h2>Популации</h2><span id="total" class="muted number"></span></div>
+                <div id="species-list"></div>
+                <canvas id="population-chart" aria-label="Изменение на популациите във времето" height="100"
+                        width="288"></canvas>
+                <div class="chart-labels"><span>До 32 дни назад</span>
+                    <button type="button" class="button subtle" id="chart-focus" aria-pressed="false">Само избрания
+                        вид
+                    </button>
+                </div>
+            </section>
+            <section class="side-section dossier" aria-labelledby="dossier-title">
+                <div class="side-head"><h2 id="dossier-title">Досие</h2><span id="dossier-id"
+                                                                              class="muted number"></span></div>
+                <div class="dossier-lead">
+                    <canvas id="portrait" width="52" height="44" aria-hidden="true"></canvas>
+                    <div><h3 id="dossier-name"></h3><span id="dossier-role"></span></div>
+                </div>
+                <p id="dossier-detail"></p>
+                <div id="individual" hidden>
+                    <div class="energy-label"><span>Енергия</span><span id="energy-text" class="number"></span></div>
+                    <div class="energy-track">
+                        <div id="energy"></div>
+                    </div>
+                    <div id="individual-details" class="small muted"></div>
+                    <div id="individual-learning" class="individual-learning" hidden>
+                        <strong id="lineage"></strong>
+                        <span id="personal-experience"></span>
+                        <span id="personal-mistake"></span>
+                    </div>
+                </div>
+            </section>
+            <section class="side-section learning">
+                <label class="switch-label"
+                       for="learning"><span><strong>Monte Carlo</strong><small>Обучение от епизоди</small></span><input
+                        id="learning" type="checkbox" checked></label>
+                <div class="learn-stats"><span>Завършени епизоди</span><strong id="episodes" class="number">0</strong>
+                </div>
+            </section>
+            <section class="side-section generation-panel" aria-labelledby="generations-title">
+                <div class="side-head"><h2 id="generations-title">Поколения</h2><span id="generation-species"
+                                                                                      class="muted"></span></div>
+                <div id="generation-scroll" class="generation-scroll">
+                    <table class="generation-table">
+                        <thead>
+                        <tr>
+                            <th>Поколение</th>
+                            <th>Живи</th>
+                            <th>Епизоди</th>
+                            <th>Грешки</th>
+                        </tr>
+                        </thead>
+                        <tbody id="generations"></tbody>
+                    </table>
+                </div>
+                <p id="generation-note" class="generation-note"></p>
+                <div id="generation-mistake" class="generation-mistake" hidden></div>
+            </section>
+            <section class="side-section ecology">
+                <div class="side-head"><h2>Разпространение</h2><span id="year" class="muted"></span></div>
+                <div class="learn-stats"><span>Нови колонии от спорокрилки</span><strong id="spore-count"
+                                                                                         class="number">0</strong></div>
+                <div class="learn-stats"><span>Поникнали от запазени спори</span><strong id="bank-count" class="number">0</strong>
+                </div>
+                <div class="learn-stats"><span>Разграждания от черупки</span><strong id="recycled"
+                                                                                     class="number">0</strong></div>
+                <div class="learn-stats"><span>Нови колонии на обогатена почва</span><strong id="enriched-colonies"
+                                                                                             class="number">0</strong>
+                </div>
+                <div class="learn-stats"><span>Загинали колонии</span><strong id="lichen-losses"
+                                                                              class="number">0</strong></div>
+                <div class="learn-stats"><span>Пристигнали през границите</span><strong id="arrivals"
+                                                                                        class="number">0</strong></div>
+            </section>
+            <details class="side-section food-web">
+                <summary>Хранителна мрежа</summary>
+                <ul>
+                    <li>Скакалците, черупките и спорокрилките намират храна по лишеите. Спорокрилките ускоряват
+                        заселването на нови места.
+                    </li>
+                    <li>Черупките разграждат остатъци и обогатяват почвата за около два дни. Лишеите растат и поникват
+                        по-лесно там.
+                    </li>
+                    <li>Дебначът предпочита скакалци, а нощникът — спорокрилки. И двата вида се нуждаят от скорошен лов
+                        на основната си плячка, за да се размножат.
+                    </li>
+                    <li>Другата плячка и остатъците дават енергия за оцеляване.</li>
+                </ul>
+            </details>
+        </aside>
+    </div>
+    <section class="journal" aria-label="Дневник на събитията">
+        <div class="side-head"><h2>Дневник на басейна</h2><span id="journal-summary" class="muted"></span></div>
+        <ul id="journal"></ul>
+    </section>
+    <dialog id="restart-dialog" aria-labelledby="restart-title">
+        <h2 id="restart-title">Ново начало</h2>
+        <form method="dialog" id="reset-form">
+            <label for="map-seed">Семе на картата</label>
+            <div class="seed-row">
+                <input id="map-seed" type="number" inputmode="numeric" min="0" max="4294967295" required
+                       aria-describedby="map-hint">
+                <button type="button" class="button" data-random-seed="map-seed" aria-label="Случайно семе на картата">
+                    Случайно
+                </button>
+            </div>
+            <small id="map-hint">Релеф, водоеми, укрития и последователност на времето</small>
+            <canvas id="map-preview" width="448" height="252" role="img"
+                    aria-label="Изглед на терена за въведеното семе"></canvas>
+            <label for="population-seed">Семе на популацията</label>
+            <div class="seed-row">
+                <input id="population-seed" type="number" inputmode="numeric" min="0" max="4294967295" required
+                       aria-describedby="population-hint">
+                <button type="button" class="button" data-random-seed="population-seed"
+                        aria-label="Случайно семе на популацията">Случайно
+                </button>
+            </div>
+            <small id="population-hint">Начални позиции, особености и случайни решения на агентите</small>
+            <label class="check"><input id="populate" type="checkbox" checked> Започни с шестте вида</label>
+            <div class="dialog-actions">
+                <button type="button" class="button" id="cancel-restart">Назад</button>
+                <button type="submit" class="button primary" value="confirm">Създай басейн</button>
+            </div>
+        </form>
+    </dialog>
+</main>
+</body>
+</html>
